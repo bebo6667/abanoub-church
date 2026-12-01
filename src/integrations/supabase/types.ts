@@ -23,6 +23,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           announcement_id: string
           created_at?: string
@@ -57,6 +58,7 @@ export type Database = {
           user_id: string
           viewed_at: string
         }
+        ComputedFields: never
         Insert: {
           announcement_id: string
           created_at?: string
@@ -90,6 +92,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           announcement_id: string
           created_at?: string
@@ -118,7 +121,7 @@ export type Database = {
       }
       announcements: {
         Row: {
-          attachments: Json
+          attachments: NonNullable<Json>
           body: string | null
           created_at: string
           created_by: string | null
@@ -129,8 +132,9 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          attachments?: Json
+          attachments?: NonNullable<Json>
           body?: string | null
           created_at?: string
           created_by?: string | null
@@ -142,7 +146,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          attachments?: Json
+          attachments?: NonNullable<Json>
           body?: string | null
           created_at?: string
           created_by?: string | null
@@ -170,6 +174,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           checked_at?: string
           checked_by: string
@@ -219,6 +224,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           assignment_id: string
           created_at?: string
@@ -269,6 +275,7 @@ export type Database = {
           video_path: string | null
           video_url: string | null
         }
+        ComputedFields: never
         Insert: {
           explanation?: string | null
           image_path?: string | null
@@ -306,6 +313,7 @@ export type Database = {
           url: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           created_at?: string
@@ -355,6 +363,7 @@ export type Database = {
           updated_at: string
           whatsapp: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           age?: number | null
@@ -438,6 +447,7 @@ export type Database = {
           user_agent: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           auth: string
           created_at?: string
@@ -467,6 +477,7 @@ export type Database = {
           service_type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -511,6 +522,7 @@ export type Database = {
           title: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -538,19 +550,20 @@ export type Database = {
           coptic_day: number
           coptic_month: number
           created_at: string
-          saints: Json
+          saints: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           coptic_day: number
           coptic_month: number
           created_at?: string
-          saints?: Json
+          saints?: NonNullable<Json>
         }
         Update: {
           coptic_day?: number
           coptic_month?: number
           created_at?: string
-          saints?: Json
+          saints?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -561,6 +574,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -593,6 +607,7 @@ export type Database = {
           updated_at: string
           visited_at: string
         }
+        ComputedFields: never
         Insert: {
           by_user_id: string
           created_at?: string
@@ -633,8 +648,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      deacon_self_attendance_reminder: { Args: never; Returns: undefined }
-      friday_attendance_reminder: { Args: never; Returns: undefined }
+      deacon_self_attendance_reminder: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      friday_attendance_reminder: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
