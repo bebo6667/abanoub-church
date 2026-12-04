@@ -13,16 +13,35 @@ import { toast } from "sonner";
 import { Loader2, Church } from "lucide-react";
 
 export const Route = createFileRoute("/auth")({
+  head: () => ({
+    meta: [
+      { title: "تسجيل الدخول وإنشاء حساب | خدمة قداس الجمعة" },
+      { name: "description", content: "تسجيل الدخول أو إنشاء حساب جديد لخدمة قداس الجمعة." },
+      { property: "og:title", content: "تسجيل الدخول | خدمة قداس الجمعة" },
+      { property: "og:description", content: "الوصول لحسابك أو تسجيل عضو جديد في خدمة قداس الجمعة." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: AuthPage,
 });
 
 function AuthPage() {
-  const { session, loading } = useAuth();
+  const { session, loading, passwordRecovery } = useAuth();
   const navigate = useNavigate();
+  const [resetLinkRequested, setResetLinkRequested] = useState(false);
+  const [authRouteReady, setAuthRouteReady] = useState(false);
 
   useEffect(() => {
-    if (!loading && session) navigate({ to: "/", replace: true });
-  }, [loading, session, navigate]);
+    setResetLinkRequested(new URLSearchParams(window.location.search).get("reset") === "1");
+    setAuthRouteReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (authRouteReady && !loading && session && !passwordRecovery && !resetLinkRequested) {
+      navigate({ to: "/", replace: true });
+    }
+  }, [authRouteReady, loading, session, passwordRecovery, resetLinkRequested, navigate]);
 
   return (
     <div className="min-h-screen px-4 py-8 flex flex-col items-center justify-center">
@@ -35,18 +54,22 @@ function AuthPage() {
       </div>
 
       <Card className="w-full max-w-md p-5 shadow-warm">
-        <Tabs defaultValue="login">
-          <TabsList className="grid grid-cols-2 w-full">
-            <TabsTrigger value="login">تسجيل الدخول</TabsTrigger>
-            <TabsTrigger value="register">حساب جديد</TabsTrigger>
-          </TabsList>
-          <TabsContent value="login" className="mt-4">
-            <LoginForm />
-          </TabsContent>
-          <TabsContent value="register" className="mt-4">
-            <RegisterForm />
-          </TabsContent>
-        </Tabs>
+        {passwordRecovery || resetLinkRequested ? (
+          <PasswordRecoveryForm />
+        ) : (
+          <Tabs defaultValue="login">
+            <TabsList className="grid grid-cols-2 w-full">
+              <TabsTrigger value="login">تسجيل الدخول</TabsTrigger>
+              <TabsTrigger value="register">حساب جديد</TabsTrigger>
+            </TabsList>
+            <TabsContent value="login" className="mt-4">
+              <LoginForm />
+            </TabsContent>
+            <TabsContent value="register" className="mt-4">
+              <RegisterForm />
+            </TabsContent>
+          </Tabs>
+        )}
       </Card>
     </div>
   );
@@ -78,6 +101,23 @@ function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+
+  async function sendPasswordReset() {
+    const normalizedEmail = email.trim();
+    if (!normalizedEmail) {
+      toast.error("اكتب البريد الإلكتروني الأول عشان نبعث رابط الاستعادة.");
+      return;
+    }
+
+    setResetBusy(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+      redirectTo: `${window.location.origin}/auth?reset=1`,
+    });
+    setResetBusy(false);
+    if (error) toast.error("تعذّر إرسال رابط الاستعادة، حاول تاني بعد شوية.");
+    else toast.success("لو البريد مسجل، هيوصلك رابط استعادة كلمة السر.");
+  }
 
   return (
     <form
@@ -99,6 +139,10 @@ function LoginForm() {
         <Label htmlFor="login-pass">كلمة السر</Label>
         <Input id="login-pass" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </div>
+      <Button type="button" variant="link" className="h-auto p-0 text-sm" disabled={resetBusy} onClick={sendPasswordReset}>
+        {resetBusy ? <Loader2 className="h-4 w-4 animate-spin ml-1" /> : null}
+        نسيت كلمة السر؟
+      </Button>
       <Button type="submit" className="w-full" disabled={busy}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "دخول"}
       </Button>
@@ -107,6 +151,61 @@ function LoginForm() {
         <span className="relative bg-card px-2 text-xs text-muted-foreground mx-auto block w-fit">أو</span>
       </div>
       <GoogleButton />
+    </form>
+  );
+}
+
+function PasswordRecoveryForm() {
+  const { loading, session } = useAuth();
+  const navigate = useNavigate();
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  if (loading) {
+    return <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+  }
+
+  if (!session) {
+    return (
+      <div className="space-y-4 text-center">
+        <p className="text-sm text-muted-foreground">رابط الاستعادة غير صالح أو انتهت صلاحيته. اطلب رابطًا جديدًا من شاشة تسجيل الدخول.</p>
+        <Button type="button" variant="outline" className="w-full" onClick={() => navigate({ to: "/auth", replace: true })}>
+          الرجوع لتسجيل الدخول
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (password !== confirmation) {
+          toast.error("كلمتا السر مش متطابقتين.");
+          return;
+        }
+        setBusy(true);
+        const { error } = await supabase.auth.updateUser({ password });
+        setBusy(false);
+        if (error) toast.error("تعذّر تحديث كلمة السر. اطلب رابط استعادة جديدًا.");
+        else {
+          toast.success("تم تغيير كلمة السر بنجاح.");
+          navigate({ to: "/", replace: true });
+        }
+      }}
+    >
+      <h2 className="text-lg font-bold">تعيين كلمة سر جديدة</h2>
+      <Field label="كلمة السر الجديدة" required>
+        <Input type="password" minLength={6} required value={password} onChange={(event) => setPassword(event.target.value)} />
+      </Field>
+      <Field label="تأكيد كلمة السر" required>
+        <Input type="password" minLength={6} required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
+      </Field>
+      <Button type="submit" className="w-full" disabled={busy}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "حفظ كلمة السر الجديدة"}
+      </Button>
     </form>
   );
 }

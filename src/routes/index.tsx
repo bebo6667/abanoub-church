@@ -6,6 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "خدمة قداس الجمعة | تنظيم خدمة الشمامسة" },
+      { name: "description", content: "بوابة خدمة قداس الجمعة لمتابعة الجداول والعضوية والإعلانات الكنسية." },
+      { property: "og:title", content: "خدمة قداس الجمعة" },
+      { property: "og:description", content: "بوابة تنظيم خدمة الشمامسة ومتابعة بيانات العضوية." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: Index,
 });
 

@@ -9,7 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
-import { ArrowRight, Loader2, Music4, Pencil, Save, X, ExternalLink, Trash2 } from "lucide-react";
+import { generateHymnDraft } from "@/lib/api/hymn-draft.functions";
+import type { HymnDraftReference } from "@/lib/api/hymn-draft-utils";
+import { ArrowRight, Loader2, Music4, Pencil, Save, X, ExternalLink, Trash2, Sparkles } from "lucide-react";
 
 export const Route = createFileRoute("/dashboard/hymn/$name")({
   head: ({ params }) => {
@@ -66,6 +68,8 @@ function HymnPage() {
   const [file, setFile] = useState<File | null>(null);
   const [removeVideo, setRemoveVideo] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [generatingDraft, setGeneratingDraft] = useState(false);
+  const [draftReferences, setDraftReferences] = useState<HymnDraftReference[]>([]);
 
   useEffect(() => {
     const h = q.data?.hymn;
@@ -108,6 +112,22 @@ function HymnPage() {
     }
   }
 
+  async function generateDraft() {
+    setGeneratingDraft(true);
+    try {
+      const draft = await generateHymnDraft({ data: { name } });
+      setExplanation(draft.explanation);
+      setInfo(draft.info);
+      setVideoUrl(draft.youtubeSearchUrl);
+      setDraftReferences(draft.references);
+      toast.success("اتضافت مسودة للمراجعة؛ راجعها قبل الحفظ.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تعذّر إنشاء المسودة دلوقتي.");
+    } finally {
+      setGeneratingDraft(false);
+    }
+  }
+
   const h = q.data?.hymn;
   const embed = h?.video_url ? embedUrl(h.video_url) : null;
 
@@ -128,6 +148,27 @@ function HymnPage() {
           <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin" /></div>
         ) : editing ? (
           <Card className="space-y-3 p-4">
+            {isStaff && (
+              <div className="space-y-2 border-b pb-3">
+                <Button type="button" variant="outline" className="w-full" disabled={generatingDraft} onClick={generateDraft}>
+                  {generatingDraft ? <Loader2 className="h-4 w-4 animate-spin ml-1" /> : <Sparkles className="h-4 w-4 ml-1" />}
+                  إنشاء مسودة بجيميناي
+                </Button>
+                <p className="text-xs text-muted-foreground">المسودة للمراجعة فقط، ومش بتتحفظ إلا بعد ضغط «حفظ».</p>
+                {draftReferences.length > 0 && (
+                  <div className="space-y-1 text-xs">
+                    <p className="font-semibold">روابط كنسية للمراجعة:</p>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1">
+                      {draftReferences.map((reference) => (
+                        <a key={reference.url} href={reference.url} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                          {reference.label}
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             <label className="block text-sm font-bold">تفسير اللحن</label>
             <Textarea rows={5} value={explanation} onChange={(e) => setExplanation(e.target.value)} placeholder="معنى كلمات اللحن وتفسيره..." />
             <label className="block text-sm font-bold">معلومات عن اللحن</label>
@@ -160,7 +201,8 @@ function HymnPage() {
                 )}
                 {h?.video_url && !embed && (
                   <a href={h.video_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary underline">
-                    <ExternalLink className="h-4 w-4" /> فتح الفيديو التعليمي
+                    <ExternalLink className="h-4 w-4" />
+                    {h.video_url.includes("youtube.com/results?") ? "فتح نتائج البحث التعليمية على يوتيوب" : "فتح الفيديو التعليمي"}
                   </a>
                 )}
               </Card>

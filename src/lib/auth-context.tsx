@@ -53,6 +53,7 @@ type AuthCtx = {
   isServant: boolean;
   isGuardian: boolean;
   isStaff: boolean;
+  passwordRecovery: boolean;
   loading: boolean;
   diagnostics: AuthDiagnostic[];
   profileMissing: boolean;
@@ -67,6 +68,7 @@ export function AuthProvider({ children: appChildren }: { children: ReactNode })
   const [profile, setProfile] = useState<Profile | null>(null);
   const [childProfiles, setChildProfiles] = useState<Profile[]>([]);
   const [roles, setRoles] = useState<string[]>([]);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [loading, setLoading] = useState(true);
   const [diagnostics, setDiagnostics] = useState<AuthDiagnostic[]>([]);
   const [profileMissing, setProfileMissing] = useState(false);
@@ -162,7 +164,9 @@ export function AuthProvider({ children: appChildren }: { children: ReactNode })
   }
 
   useEffect(() => {
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
+      if (event === "USER_UPDATED" || event === "SIGNED_OUT") setPasswordRecovery(false);
       setSession(s);
       if (s?.user) {
         setTimeout(() => loadUserData(s.user.id), 0);
@@ -204,6 +208,7 @@ export function AuthProvider({ children: appChildren }: { children: ReactNode })
     isServant: roles.includes("servant"),
     isGuardian: roles.includes("guardian"),
     isStaff: roles.includes("admin") || roles.includes("servant"),
+    passwordRecovery,
     loading,
     diagnostics,
     profileMissing,
