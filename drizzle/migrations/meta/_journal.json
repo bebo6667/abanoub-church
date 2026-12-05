@@ -43,6 +43,13 @@
       "when": 1793606206827,
       "tag": "0005_guard_child_status",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796477228479,
+      "tag": "0006_secure_selected_security_findings",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { db } from "@/lib/db";
+import { confirmedAttendanceRows } from "@/lib/attendance-metrics";
 import { useAuth } from "@/lib/auth-context";
 import { effectiveAge, formatBirthDate, birthMonth, MONTH_NAMES_AR } from "@/lib/age";
 import { AppShell } from "@/components/AppShell";
@@ -97,7 +98,7 @@ function ReportsPage() {
             .select("*, user_roles!user_roles_user_id_fkey(role)")
             .eq("status", "approved").order("full_name"),
           db.from("schedules").select("id, friday_date"),
-          db.from("attendance_checkins").select("user_id, present, schedule_id"),
+          db.from("attendance_checkins").select("user_id, present, schedule_id, confirmed_by, self_reported"),
           db.from("visitations").select("deacon_id, visited_at, note"),
           db.from("schedule_assignments").select("user_id, service_type, schedule_id"),
         ]);
@@ -121,7 +122,7 @@ function ReportsPage() {
   const rows = useMemo(() => {
     if (!data) return [];
     const stats = new Map<string, { present: number; absent: number; lastPresent: string | null }>();
-    for (const c of data.checkins) {
+    for (const c of confirmedAttendanceRows(data.checkins)) {
       const s = stats.get(c.user_id) ?? { present: 0, absent: 0, lastPresent: null };
       if (c.present) {
         s.present++;

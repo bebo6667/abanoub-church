@@ -1,5 +1,7 @@
-# Roadmap
+# Security findings
 
-- [ ] Add a staff-only Gemini hymn draft that fills editable fields and uses a YouTube search link plus reviewable church references.
-- [ ] Add password reset email and new-password handling to the sign-in flow.
-- [ ] Verify the updated pages, metadata, permission/link tests, preview diagnostics, and publish readiness.
+- [x] Fix the selected authorization, attendance-metric, webhook, and storage-policy findings.
+- [x] Apply the security migration and verify live policies, functions, and secret-table access.
+- [x] Keep the public Synaxarium cache available; its commemorations are public church-calendar content.
+- [ ] Resolve announcement-link expiry after the user's confirmation to shorten the current 24-hour access window.
+- [x] Run focused tests, update only the selected finding statuses, and review the roadmap before committing.

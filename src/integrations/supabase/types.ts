@@ -437,6 +437,22 @@ export type Database = {
           },
         ]
       }
+      push_dispatch_secrets: {
+        Row: {
+          id: string
+          token: string
+        }
+        ComputedFields: never
+        Insert: {
+          id: string
+          token: string
+        }
+        Update: {
+          id?: string
+          token?: string
+        }
+        Relationships: []
+      }
       push_subscriptions: {
         Row: {
           auth: string

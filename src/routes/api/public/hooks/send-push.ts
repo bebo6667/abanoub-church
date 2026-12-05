@@ -1,15 +1,41 @@
 import { createFileRoute } from "@tanstack/react-router";
 import webpush from "web-push";
+import { z } from "zod";
+
+const pushPayloadSchema = z.object({ notification_id: z.string().uuid() }).strict();
 
 export const Route = createFileRoute("/api/public/hooks/send-push")({
   server: {
     handlers: {
       POST: async ({ request }) => {
         try {
-          const { notification_id } = await request.json();
-          if (!notification_id) return new Response("missing id", { status: 400 });
+          const authorization = request.headers.get("authorization");
+          if (!authorization?.startsWith("Bearer ")) {
+            return new Response("Unauthorized", { status: 401 });
+          }
 
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const dispatchDb = supabaseAdmin as unknown as { from: (table: string) => any };
+          const { data: dispatchSecret, error: secretError } = await dispatchDb
+            .from("push_dispatch_secrets")
+            .select("token")
+            .eq("id", "notification_dispatch")
+            .maybeSingle();
+
+          if (secretError) return new Response("Service unavailable", { status: 503 });
+          if (!dispatchSecret?.token || authorization.slice(7) !== dispatchSecret.token) {
+            return new Response("Unauthorized", { status: 401 });
+          }
+
+          let body: unknown;
+          try {
+            body = await request.json();
+          } catch {
+            return new Response("Invalid request", { status: 400 });
+          }
+          const parsed = pushPayloadSchema.safeParse(body);
+          if (!parsed.success) return new Response("Invalid request", { status: 400 });
+          const { notification_id } = parsed.data;
 
           const { data: notif } = await supabaseAdmin
             .from("notifications")

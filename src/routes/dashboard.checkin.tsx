@@ -18,6 +18,7 @@ import { formatFridayDate, whatsappDigits } from "@/lib/services";
 import { CalendarDays, UserCheck, Search, HeartHandshake, Loader2, Trash2, Plus, MessageCircle, Phone, ListChecks, Check, X, Star } from "lucide-react";
 import { toast } from "sonner";
 import { fetchDeaconInsights } from "@/lib/suggestions";
+import { confirmedAttendanceRows, isAttendanceConfirmed } from "@/lib/attendance-metrics";
 
 export const Route = createFileRoute("/dashboard/checkin")({
   component: CheckinHub,
@@ -107,7 +108,7 @@ function SelfCheckinTab() {
               <CalendarDays className="h-4 w-4 text-primary shrink-0" />
               <span className="text-sm font-medium flex-1 truncate">{formatFridayDate(r.friday_date)}</span>
               {c && (
-                c.confirmed_by ? (
+                  isAttendanceConfirmed(c) ? (
                   <Badge className="bg-success text-success-foreground gap-1"><Check className="h-3 w-3" />مؤكَّد</Badge>
                 ) : (
                   <Badge variant="secondary">بانتظار التأكيد</Badge>
@@ -179,7 +180,7 @@ function StatsTab() {
           .eq("status", "approved")
           .order("full_name"),
         db.from("schedules").select("id, friday_date"),
-        db.from("attendance_checkins").select("user_id, present, schedule_id"),
+        db.from("attendance_checkins").select("user_id, present, schedule_id, confirmed_by, self_reported"),
       ]);
       const deaconsOnly = (members ?? []).filter((m: any) => {
         const roles = (m.user_roles ?? []).map((r: any) => r.role);
@@ -196,7 +197,7 @@ function StatsTab() {
   const stats = useMemo(() => {
     if (!data) return [];
     const byUser = new Map<string, { present: number; absent: number }>();
-    for (const c of data.checkins) {
+    for (const c of confirmedAttendanceRows(data.checkins)) {
       const s = byUser.get(c.user_id) ?? { present: 0, absent: 0 };
       if (c.present) s.present++; else s.absent++;
       byUser.set(c.user_id, s);
@@ -281,12 +282,12 @@ function AttendanceDetailDialog({ deacon, onClose }: { deacon: { id: string; nam
     queryFn: async () => {
       const [{ data: schedules }, { data: checkins }] = await Promise.all([
         db.from("schedules").select("id, friday_date").order("friday_date", { ascending: false }),
-        db.from("attendance_checkins").select("schedule_id, present, note, checked_at").eq("user_id", deacon!.id),
+        db.from("attendance_checkins").select("schedule_id, present, note, checked_at, confirmed_by, self_reported").eq("user_id", deacon!.id),
       ]);
       const map = new Map((checkins ?? []).map((c: any) => [c.schedule_id, c]));
       const rows = (schedules ?? []).map((s: any) => ({ ...s, c: map.get(s.id) as any }));
-      const present = rows.filter((r: any) => r.c?.present).length;
-      const absent = rows.filter((r: any) => r.c && !r.c.present).length;
+      const present = rows.filter((r: any) => r.c && isAttendanceConfirmed(r.c) && r.c.present).length;
+      const absent = rows.filter((r: any) => r.c && isAttendanceConfirmed(r.c) && !r.c.present).length;
       const unmarked = rows.length - present - absent;
       return { rows, present, absent, unmarked, total: rows.length };
     },
@@ -319,10 +320,14 @@ function AttendanceDetailDialog({ deacon, onClose }: { deacon: { id: string; nam
                   <CalendarDays className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                   <span className="flex-1">{formatFridayDate(r.friday_date)}</span>
                   {r.c ? (
-                    r.c.present ? (
-                      <Badge className="bg-success text-success-foreground gap-1"><Check className="h-3 w-3" />حاضر</Badge>
+                    isAttendanceConfirmed(r.c) ? (
+                      r.c.present ? (
+                        <Badge className="bg-success text-success-foreground gap-1"><Check className="h-3 w-3" />حاضر</Badge>
+                      ) : (
+                        <Badge variant="destructive" className="gap-1"><X className="h-3 w-3" />غائب</Badge>
+                      )
                     ) : (
-                      <Badge variant="destructive" className="gap-1"><X className="h-3 w-3" />غائب</Badge>
+                      <Badge variant="secondary">بانتظار التأكيد</Badge>
                     )
                   ) : (
                     <Badge variant="secondary">—</Badge>

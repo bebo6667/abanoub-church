@@ -14,6 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { formatFridayDate, SERVICE_LABELS, whatsappDigits, type ServiceType } from "@/lib/services";
 import { Loader2, Check, X, Search, ChevronRight, Save, Phone, MessageCircle, BarChart3, ListChecks } from "lucide-react";
 import { toast } from "sonner";
+import { confirmedAttendanceRows } from "@/lib/attendance-metrics";
 
 export const Route = createFileRoute("/admin/schedule/$id/checkin")({
   component: CheckinPage,
@@ -95,9 +96,11 @@ function CheckinPage() {
 
   const deaconIds = useMemo(() => new Set(filtered.map((m) => m.id)), [filtered]);
   const deaconCheckins = (data?.checkins ?? []).filter((c) => deaconIds.has(c.user_id));
-  const presentCount = deaconCheckins.filter((c) => c.present).length;
-  const absentCount = deaconCheckins.filter((c) => !c.present).length;
-  const unmarkedCount = filtered.length - presentCount - absentCount;
+  const confirmedDeaconCheckins = confirmedAttendanceRows(deaconCheckins);
+  const presentCount = confirmedDeaconCheckins.filter((c) => c.present).length;
+  const absentCount = confirmedDeaconCheckins.filter((c) => !c.present).length;
+  const pendingCount = deaconCheckins.filter((c) => c.self_reported && !c.confirmed_by).length;
+  const unmarkedCount = filtered.length - presentCount - absentCount - pendingCount;
 
   async function mark(userId: string, present: boolean, note?: string | null, memberName?: string) {
     const existing = checkinMap.get(userId);
@@ -290,6 +293,7 @@ function CheckinPage() {
         <div className="flex gap-2 mt-2">
           <Badge className="bg-success text-success-foreground">حاضر: {presentCount}</Badge>
           <Badge variant="destructive">غائب: {absentCount}</Badge>
+          <Badge variant="secondary">بانتظار التأكيد: {pendingCount}</Badge>
           <Badge variant="secondary">لم يُسجّل: {unmarkedCount}</Badge>
         </div>
         <div className="mt-2">

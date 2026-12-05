@@ -6,6 +6,7 @@
 import { db } from "@/lib/db";
 import { effectiveAge } from "@/lib/age";
 import { RANK_LABELS, type DeaconRank } from "@/lib/services";
+import { confirmedAttendanceRows } from "@/lib/attendance-metrics";
 
 export const CANDIDATE_MIN_ATTENDANCE = 70; // %
 export const CANDIDATE_MIN_AGE = 10;
@@ -49,7 +50,7 @@ export async function fetchDeaconInsights(): Promise<DeaconInsight[]> {
     db.from("profiles")
       .select("id, full_name, profile_image_url, phone, whatsapp, age, date_of_birth, rank, education_stage, address, user_roles!user_roles_user_id_fkey(role)")
       .eq("status", "approved"),
-    db.from("attendance_checkins").select("user_id, present, schedule_id"),
+    db.from("attendance_checkins").select("user_id, present, schedule_id, confirmed_by, self_reported"),
     db.from("schedule_assignments").select("user_id, schedules(friday_date,status)"),
     db.from("visitations").select("deacon_id, visited_at"),
   ]);
@@ -60,7 +61,7 @@ export async function fetchDeaconInsights(): Promise<DeaconInsight[]> {
   });
 
   const att = new Map<string, { present: number; absent: number }>();
-  for (const c of (checkins ?? []) as any[]) {
+  for (const c of confirmedAttendanceRows((checkins ?? []) as any[])) {
     const s = att.get(c.user_id) ?? { present: 0, absent: 0 };
     if (c.present) s.present++; else s.absent++;
     att.set(c.user_id, s);
