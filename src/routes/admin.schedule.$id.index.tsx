@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
-  SERVICE_LABELS, SERVICE_ORDER, MULTI_SELECT_SERVICES,
+  SERVICE_LABELS, getScheduleServiceOrder, MULTI_SELECT_SERVICES, SCHEDULE_TYPE_LABELS,
   formatFridayDate, DECLINE_REASONS, type ServiceType,
 } from "@/lib/services";
 import { Loader2, UserPlus, Send, Trash2, X, Search, ClipboardList, UserCheck, Star, Clock } from "lucide-react";
@@ -80,6 +80,8 @@ function AdminScheduleEditor() {
 
   const schedule = data.schedule;
   const isPublished = schedule.status === "published";
+  const serviceOrder = getScheduleServiceOrder(schedule.schedule_type);
+  const scheduleTitle = schedule.title?.trim() || SCHEDULE_TYPE_LABELS[schedule.schedule_type as keyof typeof SCHEDULE_TYPE_LABELS] || "جدول خدمة";
 
   function openPicker(svc: ServiceType) {
     const existing = data!.assignments.filter((a) => a.service_type === svc).map((a) => a.user_id);
@@ -138,7 +140,7 @@ function AdminScheduleEditor() {
       <Card className="p-4 mb-4 gradient-sacred text-primary-foreground">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm opacity-80">قداس الجمعة</p>
+            <p className="text-sm opacity-80">{scheduleTitle}</p>
             <h2 className="text-xl font-bold">{formatFridayDate(schedule.friday_date)}</h2>
           </div>
           <Badge variant="secondary">{isPublished ? "منشور" : "مسودة"}</Badge>
@@ -163,7 +165,7 @@ function AdminScheduleEditor() {
       </Card>
 
       <div className="space-y-2">
-        {SERVICE_ORDER.map((svc) => {
+        {serviceOrder.map((svc) => {
           const list = data.assignments.filter((a) => a.service_type === svc);
           const isMulti = MULTI_SELECT_SERVICES.includes(svc);
           return (

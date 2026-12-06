@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { SERVICE_LABELS, SERVICE_ORDER, formatFridayDate, DECLINE_REASONS, whatsappDigits, type ServiceType } from "@/lib/services";
+import { SERVICE_LABELS, getScheduleServiceOrder, SCHEDULE_TYPE_LABELS, formatFridayDate, DECLINE_REASONS, whatsappDigits, type ServiceType } from "@/lib/services";
 import { Phone, MessageCircle, Check, X, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { ShareAsImage } from "@/components/ShareAsImage";
@@ -46,11 +46,13 @@ function ScheduleDetail() {
   }
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["schedule", id] });
+  const serviceOrder = getScheduleServiceOrder(data.schedule.schedule_type);
+  const scheduleTitle = data.schedule.title?.trim() || SCHEDULE_TYPE_LABELS[data.schedule.schedule_type as keyof typeof SCHEDULE_TYPE_LABELS] || "جدول خدمة";
 
   return (
-    <AppShell title="جدول الجمعة">
+    <AppShell title={scheduleTitle}>
       <Card className="p-4 mb-4 gradient-sacred text-primary-foreground text-center">
-        <p className="text-sm opacity-90">+ خدمة قداس يوم الجمعة +</p>
+        <p className="text-sm opacity-90">{scheduleTitle}</p>
         <h2 className="text-xl font-bold">{formatFridayDate(data.schedule.friday_date)}</h2>
       </Card>
 
@@ -58,7 +60,7 @@ function ScheduleDetail() {
         <ShareAsImage
           targetRef={shareRef}
           fileName={`جدول-${data.schedule.friday_date}.png`}
-          shareTitle={`جدول خدمة قداس ${formatFridayDate(data.schedule.friday_date)}`}
+          shareTitle={`${scheduleTitle} ${formatFridayDate(data.schedule.friday_date)}`}
         />
       </div>
 
@@ -66,11 +68,11 @@ function ScheduleDetail() {
       <div style={{ position: "fixed", top: 0, right: "-10000px", width: 720 }} aria-hidden>
         <div ref={shareRef} dir="rtl" className="bg-card text-foreground p-6" style={{ width: 720 }}>
           <div className="rounded-xl gradient-sacred text-primary-foreground text-center py-5 mb-5">
-            <p className="text-base opacity-90">+ خدمة قداس يوم الجمعة +</p>
+            <p className="text-base opacity-90">{scheduleTitle}</p>
             <h2 className="text-2xl font-bold">{formatFridayDate(data.schedule.friday_date)}</h2>
           </div>
           <ul className="space-y-3">
-            {SERVICE_ORDER.map((svc) => {
+            {serviceOrder.map((svc) => {
               const names = data.assignments
                 .filter((a) => a.service_type === svc)
                 .map((a) => a.profiles?.full_name)
@@ -90,7 +92,7 @@ function ScheduleDetail() {
 
       <Card className="p-3 mb-4">
         <ul className="space-y-3">
-          {SERVICE_ORDER.map((svc) => {
+          {serviceOrder.map((svc) => {
             const list = data.assignments.filter((a) => a.service_type === svc);
             return (
               <li key={svc} className="border-b border-border/40 last:border-0 pb-2 last:pb-0">

@@ -13,6 +13,11 @@ export type ServiceType =
   | "altar_service"
   | "altar_service_pre_gospel"
   | "altar_service_post_gospel"
+  | "pascha_prophecies"
+  | "pascha_sermon"
+  | "pascha_psalm"
+  | "pascha_gospel"
+  | "pascha_tarh"
   | "screen_service";
 
 export const SERVICE_LABELS: Record<ServiceType, string> = {
@@ -30,6 +35,11 @@ export const SERVICE_LABELS: Record<ServiceType, string> = {
   altar_service: "خدمة الهيكل",
   altar_service_pre_gospel: "خدمة الهيكل (من الحمل إلى الإنجيل)",
   altar_service_post_gospel: "خدمة الهيكل (من الإنجيل إلى نهاية القداس)",
+  pascha_prophecies: "نبوات البصخة",
+  pascha_sermon: "عظة الساعة",
+  pascha_psalm: "مزمور الساعة",
+  pascha_gospel: "إنجيل الساعة",
+  pascha_tarh: "طرح الساعة",
   screen_service: "خدمة الشاشة",
 };
 
@@ -54,8 +64,29 @@ export const MULTI_SELECT_SERVICES: ServiceType[] = [
   "morning_incense",
   "altar_service_pre_gospel",
   "altar_service_post_gospel",
+  "pascha_prophecies",
   "screen_service",
 ];
+
+export type ScheduleType = "friday" | "occasion" | "holy_week";
+
+export const SCHEDULE_TYPE_LABELS: Record<ScheduleType, string> = {
+  friday: "قداس الجمعة",
+  occasion: "قداس مناسبة",
+  holy_week: "جدول أسبوع الآلام",
+};
+
+export const HOLY_WEEK_SERVICE_ORDER: ServiceType[] = [
+  "pascha_prophecies",
+  "pascha_sermon",
+  "pascha_psalm",
+  "pascha_gospel",
+  "pascha_tarh",
+];
+
+export function getScheduleServiceOrder(scheduleType?: string | null): ServiceType[] {
+  return scheduleType === "holy_week" ? HOLY_WEEK_SERVICE_ORDER : SERVICE_ORDER;
+}
 
 export const DECLINE_REASONS: Record<string, string> = {
   exams: "امتحانات",

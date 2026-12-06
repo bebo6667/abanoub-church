@@ -8,10 +8,11 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger,
 } from "@/components/ui/dialog";
-import { formatFridayDate } from "@/lib/services";
+import { formatFridayDate, SCHEDULE_TYPE_LABELS, type ScheduleType } from "@/lib/services";
 import { Plus, CalendarDays, ChevronLeft, Megaphone, Cake, Printer } from "lucide-react";
 import { toast } from "sonner";
 
@@ -33,6 +34,8 @@ function AdminHome() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(nextFriday());
+  const [scheduleType, setScheduleType] = useState<ScheduleType>("friday");
+  const [scheduleTitle, setScheduleTitle] = useState("");
 
   const { data: schedules } = useQuery({
     queryKey: ["admin-schedules"],
@@ -52,8 +55,15 @@ function AdminHome() {
   });
 
   async function createSchedule() {
+    if (scheduleType !== "friday" && !scheduleTitle.trim()) {
+      return toast.error("اكتب اسم المناسبة أو اليوم");
+    }
     const { data, error } = await db.from("schedules").insert({
-      friday_date: date, status: "draft", created_by: user!.id,
+      friday_date: date,
+      status: "draft",
+      created_by: user!.id,
+      schedule_type: scheduleType,
+      title: scheduleTitle.trim() || null,
     }).select().single();
     if (error) return toast.error(error.message);
     setOpen(false);
@@ -118,9 +128,31 @@ function AdminHome() {
             <Button size="sm"><Plus className="h-4 w-4" />جدول جديد</Button>
           </DialogTrigger>
           <DialogContent>
-            <DialogHeader><DialogTitle>إنشاء جدول جمعة جديد</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>إنشاء جدول خدمة جديد</DialogTitle></DialogHeader>
             <div>
-              <label className="text-sm mb-1 block">تاريخ الجمعة</label>
+              <label className="text-sm mb-1 block">نوع الجدول</label>
+              <Select value={scheduleType} onValueChange={(value) => setScheduleType(value as ScheduleType)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {Object.entries(SCHEDULE_TYPE_LABELS).map(([value, label]) => (
+                    <SelectItem key={value} value={value}>{label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {scheduleType !== "friday" && (
+              <div>
+                <label className="text-sm mb-1 block">اسم المناسبة أو اليوم</label>
+                <Input
+                  value={scheduleTitle}
+                  onChange={(event) => setScheduleTitle(event.target.value)}
+                  placeholder={scheduleType === "holy_week" ? "مثال: الخميس الكبير — الساعة السادسة" : "مثال: عيد القيامة"}
+                  maxLength={100}
+                />
+              </div>
+            )}
+            <div>
+              <label className="text-sm mb-1 block">تاريخ الخدمة</label>
               <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
             <DialogFooter>
@@ -138,7 +170,8 @@ function AdminHome() {
               <div className="flex items-center gap-3">
                 <CalendarDays className="h-5 w-5 text-primary" />
                 <div>
-                  <p className="font-medium">{formatFridayDate(s.friday_date)}</p>
+                  <p className="font-medium">{s.title?.trim() || SCHEDULE_TYPE_LABELS[s.schedule_type as ScheduleType] || "جدول خدمة"}</p>
+                  <p className="text-xs text-muted-foreground">{formatFridayDate(s.friday_date)}</p>
                   <Badge variant={s.status === "published" ? "default" : "secondary"} className="text-[10px] mt-1">
                     {s.status === "published" ? "منشور" : "مسودة"}
                   </Badge>

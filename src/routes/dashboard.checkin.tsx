@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
@@ -19,6 +20,13 @@ import { CalendarDays, UserCheck, Search, HeartHandshake, Loader2, Trash2, Plus,
 import { toast } from "sonner";
 import { fetchDeaconInsights } from "@/lib/suggestions";
 import { confirmedAttendanceRows, isAttendanceConfirmed } from "@/lib/attendance-metrics";
+
+const VISIT_CONTACT_LABELS = {
+  visit: "زيارة",
+  call: "اتصال",
+  follow_up: "متابعة",
+} as const;
+type VisitContactType = keyof typeof VISIT_CONTACT_LABELS;
 
 export const Route = createFileRoute("/dashboard/checkin")({
   component: CheckinHub,
@@ -346,6 +354,7 @@ function AttendanceDetailDialog({ deacon, onClose }: { deacon: { id: string; nam
 function VisitsTab() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const [contactFilter, setContactFilter] = useState<"all" | VisitContactType>("all");
   const [selected, setSelected] = useState<{ id: string; name: string } | null>(null);
 
   const { data, isLoading } = useQuery({
@@ -361,8 +370,12 @@ function VisitsTab() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (data ?? []).filter((v) => !q || v.deacon?.full_name?.toLowerCase().includes(q));
-  }, [data, search]);
+    return (data ?? []).filter((v) => {
+      const matchesName = !q || v.deacon?.full_name?.toLowerCase().includes(q);
+      const matchesType = contactFilter === "all" || v.contact_type === contactFilter;
+      return matchesName && matchesType;
+    });
+  }, [data, search, contactFilter]);
 
   async function del(id: string) {
     if (!confirm("حذف هذا الافتقاد؟")) return;
@@ -376,9 +389,20 @@ function VisitsTab() {
   return (
     <>
       <VisitSuggestions onPick={(d) => setSelected(d)} />
-      <div className="relative mb-3">
-        <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input placeholder="ابحث بالاسم..." value={search} onChange={(e) => setSearch(e.target.value)} className="pr-9" />
+      <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_180px]">
+        <div className="relative">
+          <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input placeholder="ابحث بالاسم..." value={search} onChange={(e) => setSearch(e.target.value)} className="pr-9" />
+        </div>
+        <Select value={contactFilter} onValueChange={(value) => setContactFilter(value as "all" | VisitContactType)}>
+          <SelectTrigger><SelectValue placeholder="كل الأنواع" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل الأنواع</SelectItem>
+            {Object.entries(VISIT_CONTACT_LABELS).map(([value, label]) => (
+              <SelectItem key={value} value={value}>{label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       <div className="space-y-2">
         {filtered.map((v) => (
@@ -392,6 +416,9 @@ function VisitsTab() {
                 <p className="text-[11px] text-muted-foreground">
                   بواسطة {v.by?.full_name ?? "—"} • {new Date(v.visited_at).toLocaleDateString("ar-EG")}
                 </p>
+                <Badge variant="outline" className="mt-1 text-[10px]">
+                  {VISIT_CONTACT_LABELS[v.contact_type as VisitContactType] ?? "زيارة"}
+                </Badge>
                 <p className="text-sm mt-1 whitespace-pre-wrap">{v.note}</p>
               </div>
               <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" onClick={() => del(v.id)}>
@@ -414,6 +441,7 @@ function VisitDialog({ deacon, onClose, pickDeacon }: { deacon: { id: string; na
   const { user } = useAuth();
   const qc = useQueryClient();
   const [note, setNote] = useState("");
+  const [contactType, setContactType] = useState<VisitContactType>("visit");
   const [deaconId, setDeaconId] = useState<string>("");
   const [deaconSearch, setDeaconSearch] = useState("");
 
@@ -453,11 +481,11 @@ function VisitDialog({ deacon, onClose, pickDeacon }: { deacon: { id: string; na
     if (!targetId) return toast.error("اختر الشماس");
     if (!note.trim()) return toast.error("اكتب ملاحظة الافتقاد");
     const { error } = await db.from("visitations").insert({
-      deacon_id: targetId, by_user_id: user!.id, note: note.trim(),
+      deacon_id: targetId, by_user_id: user!.id, note: note.trim(), contact_type: contactType,
     });
     if (error) return toast.error(error.message);
     toast.success("تم حفظ الافتقاد");
-    setNote(""); setDeaconId(""); setDeaconSearch("");
+    setNote(""); setDeaconId(""); setDeaconSearch(""); setContactType("visit");
     qc.invalidateQueries({ queryKey: ["visitations"] });
     qc.invalidateQueries({ queryKey: ["all-visitations"] });
     onClose();
@@ -487,7 +515,18 @@ function VisitDialog({ deacon, onClose, pickDeacon }: { deacon: { id: string; na
           </div>
         )}
 
-        <Textarea placeholder="اكتب ملاحظات الافتقاد (اتصال / زيارة / متابعة...)" value={note} onChange={(e) => setNote(e.target.value)} className="min-h-24" />
+        <div>
+          <p className="text-sm font-medium mb-1">نوع الافتقاد</p>
+          <Select value={contactType} onValueChange={(value) => setContactType(value as VisitContactType)}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {Object.entries(VISIT_CONTACT_LABELS).map(([value, label]) => (
+                <SelectItem key={value} value={value}>{label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <Textarea placeholder="اكتب ملخص الاتصال أو الزيارة أو المتابعة..." value={note} onChange={(e) => setNote(e.target.value)} className="min-h-24" />
 
         {!pickDeacon && (
           <div>
@@ -498,7 +537,9 @@ function VisitDialog({ deacon, onClose, pickDeacon }: { deacon: { id: string; na
               <div className="space-y-1 max-h-48 overflow-y-auto">
                 {history!.map((v) => (
                   <div key={v.id} className="text-xs border rounded p-2">
-                    <p className="text-muted-foreground">{new Date(v.visited_at).toLocaleDateString("ar-EG")} • {v.by?.full_name}</p>
+                    <p className="text-muted-foreground">
+                      {new Date(v.visited_at).toLocaleDateString("ar-EG")} • {v.by?.full_name} • {VISIT_CONTACT_LABELS[v.contact_type as VisitContactType] ?? "زيارة"}
+                    </p>
                     <p className="mt-0.5 whitespace-pre-wrap">{v.note}</p>
                   </div>
                 ))}
@@ -554,6 +595,11 @@ function VisitSuggestions({ onPick }: { onPick: (d: { id: string; name: string }
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold truncate">{d.full_name}</p>
               <p className="text-[11px] text-muted-foreground">{d.visitReasons.join(" • ")}</p>
+              {d.consecutiveAbsences >= 3 && (
+                <Badge variant="destructive" className="mt-1 text-[10px]">
+                  غياب متتالٍ: {d.consecutiveAbsences} قداسات
+                </Badge>
+              )}
             </div>
             <div className="flex items-center gap-1 shrink-0">
               {(d.whatsapp || d.phone) && (

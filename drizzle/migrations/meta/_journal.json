@@ -50,6 +50,13 @@
       "when": 1796477228479,
       "tag": "0006_secure_selected_security_findings",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796542801261,
+      "tag": "0007_add_schedule_and_visitation_categories",
+      "breakpoints": true
     }
   ]
 }

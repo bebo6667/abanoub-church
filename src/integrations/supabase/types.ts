@@ -534,6 +534,7 @@ export type Database = {
           friday_date: string
           id: string
           notes: string | null
+          schedule_type: string
           status: Database["public"]["Enums"]["schedule_status"]
           title: string | null
           updated_at: string
@@ -545,6 +546,7 @@ export type Database = {
           friday_date: string
           id?: string
           notes?: string | null
+          schedule_type?: string
           status?: Database["public"]["Enums"]["schedule_status"]
           title?: string | null
           updated_at?: string
@@ -555,6 +557,7 @@ export type Database = {
           friday_date?: string
           id?: string
           notes?: string | null
+          schedule_type?: string
           status?: Database["public"]["Enums"]["schedule_status"]
           title?: string | null
           updated_at?: string
@@ -616,6 +619,7 @@ export type Database = {
       visitations: {
         Row: {
           by_user_id: string
+          contact_type: string
           created_at: string
           deacon_id: string
           id: string
@@ -626,6 +630,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           by_user_id: string
+          contact_type?: string
           created_at?: string
           deacon_id: string
           id?: string
@@ -635,6 +640,7 @@ export type Database = {
         }
         Update: {
           by_user_id?: string
+          contact_type?: string
           created_at?: string
           deacon_id?: string
           id?: string

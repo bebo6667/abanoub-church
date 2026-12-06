@@ -6,7 +6,7 @@
 import { db } from "@/lib/db";
 import { effectiveAge } from "@/lib/age";
 import { RANK_LABELS, type DeaconRank } from "@/lib/services";
-import { confirmedAttendanceRows } from "@/lib/attendance-metrics";
+import { confirmedAttendanceRows, consecutiveAbsenceCount } from "@/lib/attendance-metrics";
 
 export const CANDIDATE_MIN_ATTENDANCE = 70; // %
 export const CANDIDATE_MIN_AGE = 10;
@@ -24,6 +24,7 @@ export type DeaconInsight = {
   age: number | null;
   present: number;
   absent: number;
+  consecutiveAbsences: number;
   recorded: number;
   pct: number;
   lastServiceDate: string | null; // تاريخ آخر خدمة في جدول منشور (null = لم يخدم قط)
@@ -46,13 +47,14 @@ function daysBetween(iso?: string | null): number | null {
 }
 
 export async function fetchDeaconInsights(): Promise<DeaconInsight[]> {
-  const [{ data: members }, { data: checkins }, { data: assignments }, { data: visits }] = await Promise.all([
+  const [{ data: members }, { data: checkins }, { data: assignments }, { data: visits }, { data: schedules }] = await Promise.all([
     db.from("profiles")
       .select("id, full_name, profile_image_url, phone, whatsapp, age, date_of_birth, rank, education_stage, address, user_roles!user_roles_user_id_fkey(role)")
       .eq("status", "approved"),
     db.from("attendance_checkins").select("user_id, present, schedule_id, confirmed_by, self_reported"),
     db.from("schedule_assignments").select("user_id, schedules(friday_date,status)"),
     db.from("visitations").select("deacon_id, visited_at"),
+    db.from("schedules").select("id, friday_date"),
   ]);
 
   const deacons = ((members ?? []) as any[]).filter((m) => {
@@ -60,11 +62,23 @@ export async function fetchDeaconInsights(): Promise<DeaconInsight[]> {
     return roles.includes("deacon") && !roles.includes("admin") && !roles.includes("servant");
   });
 
+  const today = new Date().toISOString().slice(0, 10);
+  const scheduleDates = new Map<string, string>(
+    ((schedules ?? []) as any[]).map((schedule) => [schedule.id, schedule.friday_date]),
+  );
   const att = new Map<string, { present: number; absent: number }>();
+  const attendanceHistory = new Map<string, { present: boolean; scheduleDate: string; confirmed_by: string | null; self_reported: boolean }[]>();
   for (const c of confirmedAttendanceRows((checkins ?? []) as any[])) {
     const s = att.get(c.user_id) ?? { present: 0, absent: 0 };
     if (c.present) s.present++; else s.absent++;
     att.set(c.user_id, s);
+
+    const scheduleDate = scheduleDates.get(c.schedule_id);
+    if (scheduleDate && scheduleDate <= today) {
+      const history = attendanceHistory.get(c.user_id) ?? [];
+      history.push({ ...c, scheduleDate });
+      attendanceHistory.set(c.user_id, history);
+    }
   }
 
   const lastService = new Map<string, string>();
@@ -81,10 +95,9 @@ export async function fetchDeaconInsights(): Promise<DeaconInsight[]> {
     if (!prev || v.visited_at > prev) lastVisit.set(v.deacon_id, v.visited_at);
   }
 
-  const today = new Date().toISOString().slice(0, 10);
-
   return deacons.map((m): DeaconInsight => {
     const s = att.get(m.id) ?? { present: 0, absent: 0 };
+    const consecutiveAbsences = consecutiveAbsenceCount(attendanceHistory.get(m.id) ?? []);
     const recorded = s.present + s.absent;
     const pct = recorded === 0 ? 0 : Math.round((s.present / recorded) * 100);
     const age = effectiveAge(m.date_of_birth, m.age);
@@ -123,6 +136,10 @@ export async function fetchDeaconInsights(): Promise<DeaconInsight[]> {
       visitScore += 100 - pct;
     }
     if (s.absent >= 3) { visitReasons.push(`غياب ${s.absent} مرات`); visitScore += s.absent * 5; }
+    if (consecutiveAbsences >= 3) {
+      visitReasons.push(`غياب ${consecutiveAbsences} قداسات متتالية`);
+      visitScore += consecutiveAbsences * 30;
+    }
     if (daysSinceVisit == null && s.absent > 0) { visitReasons.push("لم يُفتقد من قبل"); visitScore += 40; }
     else if (daysSinceVisit != null && daysSinceVisit >= VISIT_GAP_DAYS) {
       visitReasons.push(`مضى ${daysSinceVisit} يومًا على آخر افتقاد`);
@@ -139,6 +156,7 @@ export async function fetchDeaconInsights(): Promise<DeaconInsight[]> {
       age,
       present: s.present,
       absent: s.absent,
+      consecutiveAbsences,
       recorded,
       pct,
       lastServiceDate,
